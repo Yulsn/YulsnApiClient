@@ -11,7 +11,7 @@ using YulsnApiClient.Models.V1;
 namespace YulsnApiClient.Test.Tests
 {
     /// <summary>
-    /// The requests the client makes for the v2 contact reads (by id, secret, email and phone), and how it reads the
+    /// The requests the client makes for the contact reads with an API version (by id, secret, email and phone), and how it reads the
     /// response. A stub handler answers instead of the API, so no API call.
     /// </summary>
     public class ContactV2ContractTests
@@ -63,7 +63,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            MyContact contact = await client.GetContactByIdV2Async<MyContact>(7);
+            MyContact contact = await client.GetContactByIdAsync<MyContact>(7, YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Get, handler.Request.Method);
             Assert.Equal("/api/v2/42/Contacts/7", handler.Request.RequestUri.AbsolutePath);
@@ -77,7 +77,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            Dictionary<string, object> contact = await client.GetContactBySecretV2Async<Dictionary<string, object>>("a/b c");
+            Dictionary<string, object> contact = await client.GetContactAsDictionaryBySecretAsync<object>("a/b c", YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Get, handler.Request.Method);
             Assert.Equal("/api/v2/42/Contacts/Secret/a%2Fb%20c", handler.Request.RequestUri.AbsolutePath);
@@ -90,7 +90,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            await client.GetContactByEmailV2Async<MyContact>("someone@example.com");
+            await client.GetContactByEmailAsync<MyContact>("someone@example.com", YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Post, handler.Request.Method);
             Assert.Equal("/api/v2/42/Contacts/Email/Lookup", handler.Request.RequestUri.AbsolutePath);
@@ -103,7 +103,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            await client.GetContactByPhoneV2Async<MyContact>("12345678");
+            await client.GetContactByPhoneAsync<MyContact>("12345678", YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Post, handler.Request.Method);
             Assert.Equal("/api/v2/42/Contacts/Phone/Lookup", handler.Request.RequestUri.AbsolutePath);
@@ -116,10 +116,31 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, _) = Client(HttpStatusCode.NotFound, "");
 
-            Assert.Null(await client.GetContactByIdV2Async<MyContact>(7));
-            Assert.Null(await client.GetContactBySecretV2Async<Dictionary<string, object>>("nope"));
-            Assert.Null(await client.GetContactByEmailV2Async<MyContact>("nobody@example.com"));
-            Assert.Null(await client.GetContactByPhoneV2Async<MyContact>("00000000"));
+            Assert.Null(await client.GetContactByIdAsync<MyContact>(7, YulsnApiVersion.V2));
+            Assert.Null(await client.GetContactAsDictionaryBySecretAsync<object>("nope", YulsnApiVersion.V2));
+            Assert.Null(await client.GetContactByEmailAsync<MyContact>("nobody@example.com", YulsnApiVersion.V2));
+            Assert.Null(await client.GetContactByPhoneAsync<MyContact>("00000000", YulsnApiVersion.V2));
+        }
+
+        [Fact]
+        public async Task Without_a_version_or_with_v1_it_still_calls_v1()
+        {
+            (YulsnClient client, StubHandler handler) = Client();
+
+            await client.GetContactByIdAsync<MyContact>(7);
+            Assert.Equal(HttpMethod.Get, handler.Request.Method);
+            Assert.Equal("/api/v1/Contacts/7", handler.Request.RequestUri.AbsolutePath);
+
+            await client.GetContactByIdAsync<MyContact>(7, YulsnApiVersion.V1);
+            Assert.Equal("/api/v1/Contacts/7", handler.Request.RequestUri.AbsolutePath);
+
+            await client.GetContactByEmailAsync<MyContact>("someone@example.com", YulsnApiVersion.V1);
+            Assert.Equal(HttpMethod.Get, handler.Request.Method);
+            Assert.Equal("/api/v1/Contacts", handler.Request.RequestUri.AbsolutePath);
+            Assert.Equal("?email=someone%40example.com", handler.Request.RequestUri.Query);
+
+            await client.GetContactBySecretAsync<MyContact>("abc123", null);
+            Assert.Equal("?secret=abc123", handler.Request.RequestUri.Query);
         }
     }
 }

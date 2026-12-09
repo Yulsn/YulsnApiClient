@@ -13,7 +13,7 @@ using YulsnApiClient.Models.V2;
 namespace YulsnApiClient.Test.Tests
 {
     /// <summary>
-    /// The requests the client makes for the v2 rows of a dynamic table, and how it reads the response. A stub handler
+    /// The requests the client makes for dynamic table entities with an API version (v2 rows, and v1 unchanged), and how it reads the response. A stub handler
     /// answers instead of the API, so no API call.
     /// </summary>
     public class DynamicTableRowV2ContractTests
@@ -73,7 +73,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            MyRow row = await client.GetDynamicTableRowByIdV2Async<MyRow>("Goals", 7);
+            MyRow row = await client.GetDynamicTableEntityByIdAsync<MyRow>("Goals", 7, YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Get, handler.Request.Method);
             Assert.Equal($"{rows}/7", handler.Request.RequestUri.AbsolutePath);
@@ -87,7 +87,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            Dictionary<string, object> row = await client.GetDynamicTableRowBySecretV2Async<Dictionary<string, object>>("Goals", "a/b c");
+            Dictionary<string, object> row = await client.GetDynamicTableEntityBySecretAsDictionaryAsync("Goals", "a/b c", YulsnApiVersion.V2);
 
             Assert.Equal($"{rows}/Secret/a%2Fb%20c", handler.Request.RequestUri.AbsolutePath);
             Assert.Equal(12L, row["Points"]);
@@ -98,12 +98,12 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            await client.GetDynamicTableRowByExternalIdV2Async<MyRow>("Goals", "1-a/b&c");
+            await client.GetDynamicTableEntityByExternalIdAsync<MyRow>("Goals", "1-a/b&c", YulsnApiVersion.V2);
             Assert.Equal(HttpMethod.Get, handler.Request.Method);
             Assert.Equal($"{rows}/ExternalId", handler.Request.RequestUri.AbsolutePath);
             Assert.Equal("?externalId=1-a%2Fb%26c", handler.Request.RequestUri.Query);
 
-            await client.GetDynamicTableRowByExternalIdV2Async<MyRow>("Goals", 15);
+            await client.GetDynamicTableEntityByExternalIdAsync<MyRow>("Goals", 15, YulsnApiVersion.V2);
             Assert.Equal("?externalId=15", handler.Request.RequestUri.Query);
         }
 
@@ -112,7 +112,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client(HttpStatusCode.OK, $"[{rowJson}]");
 
-            List<MyRow> page = await client.GetDynamicTableRowsByLastIdV2Async<MyRow>("Goals", 5, 10);
+            List<MyRow> page = await client.GetDynamicTableEntitiesByLastIdAsync<MyRow>("Goals", 5, 10, YulsnApiVersion.V2);
 
             Assert.Equal(rows, handler.Request.RequestUri.AbsolutePath);
             Assert.Equal("?lastId=5&take=10", handler.Request.RequestUri.Query);
@@ -125,7 +125,7 @@ namespace YulsnApiClient.Test.Tests
             string fullPage = "[" + string.Join(",", Enumerable.Range(1, 1000).Select(i => $"{{\"Id\":{i}}}")) + "]";
             (YulsnClient client, StubHandler handler) = Client(HttpStatusCode.OK, fullPage, "[{\"Id\":1001}]");
 
-            List<Dictionary<string, object>> all = await client.GetAllDynamicTableRowsV2Async<Dictionary<string, object>>("Goals");
+            List<Dictionary<string, object>> all = await client.GetAllDynamicTableEntitiesAsDictionaryAsync("Goals", YulsnApiVersion.V2);
 
             Assert.Equal(1001, all.Count);
             Assert.Equal(new[] { "?lastId=0&take=1000", "?lastId=1000&take=1000" }, handler.Requests.Select(o => o.RequestUri.Query));
@@ -140,7 +140,7 @@ namespace YulsnApiClient.Test.Tests
                 Fields = new List<YulsnSearchFieldDto> { new YulsnSearchFieldDto { Field = "GoalId", Operator = YulsnFieldFilterOperator.Equal, Value = "3" } }
             };
 
-            List<MyRow> found = await client.SearchDynamicTableRowsV2Async<MyRow>("Goals", search);
+            List<MyRow> found = await client.SearchDynamicTableEntitiesAsync<MyRow>("Goals", search, YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Post, handler.Request.Method);
             Assert.Equal($"{rows}/Search", handler.Request.RequestUri.AbsolutePath);
@@ -151,7 +151,7 @@ namespace YulsnApiClient.Test.Tests
             Assert.Single(found);
 
             (client, handler) = Client(HttpStatusCode.OK, "5");
-            Assert.Equal(5, await client.CountDynamicTableRowsV2Async("Goals"));
+            Assert.Equal(5, await client.CountDynamicTableEntitiesAsync("Goals", null, YulsnApiVersion.V2));
             Assert.Equal(HttpMethod.Post, handler.Request.Method);
             Assert.Equal($"{rows}/Count", handler.Request.RequestUri.AbsolutePath);
             Assert.NotNull(handler.RequestBody);
@@ -162,7 +162,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client(HttpStatusCode.Created);
 
-            MyRow created = await client.CreateDynamicTableRowV2Async<MyRow>("Goals", new MyNewRow { ExternalId = "ext", Points = 12 });
+            MyRow created = await client.CreateDynamicTableEntityAsync<MyRow, MyNewRow>("Goals", new MyNewRow { ExternalId = "ext", Points = 12 }, YulsnApiVersion.V2);
 
             Assert.Equal(HttpMethod.Post, handler.Request.Method);
             Assert.Equal(rows, handler.Request.RequestUri.AbsolutePath);
@@ -170,7 +170,7 @@ namespace YulsnApiClient.Test.Tests
             Assert.Equal(7, created.Id);
 
             (client, handler) = Client(HttpStatusCode.OK, "{\"Inserted\":2}");
-            int inserted = await client.CreateDynamicTableRowsV2Async("Goals", new[] { new MyNewRow { ExternalId = "a" }, new MyNewRow { ExternalId = "b" } });
+            int inserted = await client.CreateDynamicTableEntitiesAsync("Goals", new List<MyNewRow> { new MyNewRow { ExternalId = "a" }, new MyNewRow { ExternalId = "b" } }, YulsnApiVersion.V2);
 
             Assert.Equal($"{rows}/Bulk", handler.Request.RequestUri.AbsolutePath);
             Assert.Equal(2, JArray.Parse(handler.RequestBody).Count);
@@ -182,7 +182,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            MyRow updated = await client.UpdateDynamicTableRowV2Async<MyRow>("Goals", 7, new Dictionary<string, object> { ["Points"] = 12, ["Name"] = null });
+            MyRow updated = await client.UpdateDynamicTableEntityAsync<MyRow>("Goals", 7, new Dictionary<string, object> { ["Points"] = 12, ["Name"] = null }, YulsnApiVersion.V2);
 
             Assert.Equal("PATCH", handler.Request.Method.Method);
             Assert.Equal($"{rows}/7", handler.Request.RequestUri.AbsolutePath);
@@ -191,7 +191,7 @@ namespace YulsnApiClient.Test.Tests
             Assert.Equal(JTokenType.Null, body["Name"].Type);
             Assert.Equal(12, updated.Points);
 
-            Assert.True(await client.DeleteDynamicTableRowV2Async("Goals", 7));
+            Assert.True(await client.DeleteDynamicTableEntityAsync("Goals", 7, YulsnApiVersion.V2));
             Assert.Equal(HttpMethod.Delete, handler.Request.Method);
             Assert.Equal($"{rows}/7", handler.Request.RequestUri.AbsolutePath);
         }
@@ -201,7 +201,7 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, StubHandler handler) = Client();
 
-            await client.GetDynamicTableRowByIdV2Async<MyRow>("a/b", 7);
+            await client.GetDynamicTableEntityByIdAsync<MyRow>("a/b", 7, YulsnApiVersion.V2);
 
             Assert.Equal("/api/v2/42/DynamicTables/Name/a%2Fb/Rows/7", handler.Request.RequestUri.AbsolutePath);
         }
@@ -211,12 +211,12 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, _) = Client(HttpStatusCode.NotFound, "");
 
-            Assert.Null(await client.GetDynamicTableRowByIdV2Async<MyRow>("Goals", 7));
-            Assert.Null(await client.GetDynamicTableRowBySecretV2Async<Dictionary<string, object>>("Goals", "nope"));
-            Assert.Null(await client.GetDynamicTableRowByExternalIdV2Async<MyRow>("Goals", "nope"));
-            Assert.Null(await client.UpdateDynamicTableRowV2Async<MyRow>("Goals", 7, new Dictionary<string, object> { ["Points"] = 1 }));
-            Assert.Null(await client.GetAllDynamicTableRowsV2Async<MyRow>("Nosuch"));
-            Assert.False(await client.DeleteDynamicTableRowV2Async("Goals", 7));
+            Assert.Null(await client.GetDynamicTableEntityByIdAsync<MyRow>("Goals", 7, YulsnApiVersion.V2));
+            Assert.Null(await client.GetDynamicTableEntityBySecretAsDictionaryAsync("Goals", "nope", YulsnApiVersion.V2));
+            Assert.Null(await client.GetDynamicTableEntityByExternalIdAsync<MyRow>("Goals", "nope", YulsnApiVersion.V2));
+            Assert.Null(await client.UpdateDynamicTableEntityAsync<MyRow>("Goals", 7, new Dictionary<string, object> { ["Points"] = 1 }, YulsnApiVersion.V2));
+            Assert.Null(await client.GetAllDynamicTableEntitiesAsync<MyRow>("Nosuch", YulsnApiVersion.V2));
+            Assert.False(await client.DeleteDynamicTableEntityAsync("Goals", 7, YulsnApiVersion.V2));
         }
 
         [Fact]
@@ -224,9 +224,66 @@ namespace YulsnApiClient.Test.Tests
         {
             (YulsnClient client, _) = Client(HttpStatusCode.Conflict, "{\"Status\":409,\"Detail\":\"Cannot save duplicate value 'ext'!\"}");
 
-            ProblemDetails problem = await Assert.ThrowsAsync<ProblemDetails>(() => client.CreateDynamicTableRowV2Async<MyRow>("Goals", new MyNewRow { ExternalId = "ext" }));
+            ProblemDetails problem = await Assert.ThrowsAsync<ProblemDetails>(() => client.CreateDynamicTableEntityAsync<MyRow, MyNewRow>("Goals", new MyNewRow { ExternalId = "ext" }, YulsnApiVersion.V2));
 
             Assert.Equal(409, problem.Status);
+        }
+
+        [Fact]
+        public async Task Without_a_version_or_with_v1_it_still_calls_v1()
+        {
+            (YulsnClient client, StubHandler handler) = Client();
+            YulsnSearchDynamicTableEntitiesDto search = new YulsnSearchDynamicTableEntitiesDto { Fields = new List<YulsnSearchFieldDto>() };
+
+            await client.GetDynamicTableEntityByIdAsync<MyRow>("Goals", 7);
+            Assert.Equal(HttpMethod.Get, handler.Request.Method);
+            Assert.Equal("/api/v1/table/Goals/7", handler.Request.RequestUri.AbsolutePath);
+
+            await client.GetDynamicTableEntityByIdAsync<MyRow>("Goals", 7, YulsnApiVersion.V1);
+            Assert.Equal(HttpMethod.Get, handler.Request.Method);
+            Assert.Equal("/api/v1/table/Goals/7", handler.Request.RequestUri.AbsolutePath);
+
+            await client.GetDynamicTableEntityByExternalIdAsDictionaryAsync("Goals", "ext", YulsnApiVersion.V1);
+            Assert.Equal("/api/v1/table/Goals", handler.Request.RequestUri.AbsolutePath);
+            Assert.Equal("?externalId=ext", handler.Request.RequestUri.Query);
+
+            (client, handler) = Client(HttpStatusCode.OK, $"[{rowJson}]");
+            await client.SearchDynamicTableEntitiesAsync<MyRow>("Goals", search, YulsnApiVersion.V1);
+            Assert.Equal("SEARCH", handler.Request.Method.Method);
+            Assert.Equal("/api/v1/table/Goals", handler.Request.RequestUri.AbsolutePath);
+
+            (client, handler) = Client(HttpStatusCode.OK, "5");
+            Assert.Equal(5, await client.CountDynamicTableEntitiesAsync("Goals", search, YulsnApiVersion.V1));
+            Assert.Equal("SEARCH", handler.Request.Method.Method);
+            Assert.Equal("/api/v1/table/Goals/Count", handler.Request.RequestUri.AbsolutePath);
+        }
+
+        [Fact]
+        public async Task V1_bulk_create_reads_the_count_from_the_message()
+        {
+            (YulsnClient client, StubHandler handler) = Client(HttpStatusCode.OK, "\"2 rows was inserted\"");
+
+            int inserted = await client.CreateDynamicTableEntitiesAsync("Goals", new List<MyNewRow> { new MyNewRow { ExternalId = "a" }, new MyNewRow { ExternalId = "b" } }, YulsnApiVersion.V1);
+
+            Assert.Equal(HttpMethod.Post, handler.Request.Method);
+            Assert.Equal("/api/v1/table/Goals/Bulk", handler.Request.RequestUri.AbsolutePath);
+            Assert.Equal(2, inserted);
+
+            (client, _) = Client(HttpStatusCode.OK, "\"something else\"");
+            await Assert.ThrowsAsync<System.FormatException>(() => client.CreateDynamicTableEntitiesAsync("Goals", new List<Dictionary<string, object>>(), YulsnApiVersion.V1));
+        }
+
+        [Fact]
+        public async Task V1_delete_is_true_or_false()
+        {
+            (YulsnClient client, StubHandler handler) = Client();
+
+            Assert.True(await client.DeleteDynamicTableEntityAsync("Goals", 7, YulsnApiVersion.V1));
+            Assert.Equal(HttpMethod.Delete, handler.Request.Method);
+            Assert.Equal("/api/v1/table/Goals/7", handler.Request.RequestUri.AbsolutePath);
+
+            (client, _) = Client(HttpStatusCode.NotFound, "");
+            Assert.False(await client.DeleteDynamicTableEntityAsync("Goals", 7, YulsnApiVersion.V1));
         }
     }
 }
