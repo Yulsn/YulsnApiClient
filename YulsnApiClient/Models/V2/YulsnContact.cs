@@ -24,6 +24,18 @@ namespace YulsnApiClient.Models.V2
         public Dictionary<string, int> MovedDispatchLogFormVersions { get; set; }
     }
 
+    /// <summary>Body of POST api/v2/{accountId}/Contacts/Email/Lookup.</summary>
+    public class YulsnContactEmailLookupRequest
+    {
+        public string Email { get; set; }
+    }
+
+    /// <summary>Body of POST api/v2/{accountId}/Contacts/Phone/Lookup.</summary>
+    public class YulsnContactPhoneLookupRequest
+    {
+        public string Phone { get; set; }
+    }
+
     public class YulsnContactPatchRequest
     {
         /// <summary>
