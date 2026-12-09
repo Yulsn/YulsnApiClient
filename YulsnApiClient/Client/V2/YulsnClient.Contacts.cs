@@ -12,46 +12,6 @@ namespace YulsnApiClient.Client
         private static readonly HttpMethod patchMethod = new HttpMethod("PATCH");
 
         /// <summary>
-        /// Gets the contact with this id from v2 - the same fields as v1 <see cref="GetContactByIdAsync{T}(int)"/>:
-        /// the standard fields and the account's dynamic fields, keyed by field name. Needs the ReadContacts permission.
-        /// </summary>
-        /// <typeparam name="T">
-        /// A <see cref="Models.V1.YulsnContact"/> subclass with the fields you need, or
-        /// <c>Dictionary&lt;string, object&gt;</c> for every field.
-        /// </typeparam>
-        /// <param name="id">Id of the contact</param>
-        /// <returns>The contact, or null (default) when no contact has that id.</returns>
-        public Task<T> GetContactByIdV2Async<T>(int id) =>
-            SendAsync<T>($"api/v2/{AccountId}/Contacts/{id}", YulsnApiVersion.V2);
-
-        /// <summary>
-        /// Gets the contact with this secret from v2. Identical to <see cref="GetContactByIdV2Async{T}(int)"/> in
-        /// every other way. Unlike v1 there is no ip for brute force protection.
-        /// </summary>
-        /// <param name="secret">Secret of the contact</param>
-        /// <returns>The contact, or null (default) when no contact has that secret.</returns>
-        public Task<T> GetContactBySecretV2Async<T>(string secret) =>
-            SendAsync<T>($"api/v2/{AccountId}/Contacts/Secret/{Uri.EscapeDataString(secret ?? string.Empty)}", YulsnApiVersion.V2);
-
-        /// <summary>
-        /// Gets the contact with this email from v2. The email goes in the body of a POST, not the URL, so it stays
-        /// out of access logs. Identical to <see cref="GetContactByIdV2Async{T}(int)"/> in every other way.
-        /// </summary>
-        /// <param name="email">Email of the contact, matched exactly</param>
-        /// <returns>The contact, or null (default) when no contact has that email, or the email is blank.</returns>
-        public Task<T> GetContactByEmailV2Async<T>(string email) =>
-            SendAsync<T>(HttpMethod.Post, $"api/v2/{AccountId}/Contacts/Email/Lookup", new YulsnContactEmailLookupRequest { Email = email }, YulsnApiVersion.V2);
-
-        /// <summary>
-        /// Gets the contact with this phone from v2. The phone goes in the body of a POST, not the URL, so it stays
-        /// out of access logs. Identical to <see cref="GetContactByIdV2Async{T}(int)"/> in every other way.
-        /// </summary>
-        /// <param name="phone">Phone of the contact, matched exactly as stored (without PhoneCountryCode)</param>
-        /// <returns>The contact, or null (default) when no contact has that phone, or the phone is blank.</returns>
-        public Task<T> GetContactByPhoneV2Async<T>(string phone) =>
-            SendAsync<T>(HttpMethod.Post, $"api/v2/{AccountId}/Contacts/Phone/Lookup", new YulsnContactPhoneLookupRequest { Phone = phone }, YulsnApiVersion.V2);
-
-        /// <summary>
         /// Will merge data from source contact to target contact.
         /// </summary>
         /// <param name="sourceId">Id of Source contact</param>
