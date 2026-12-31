@@ -14,6 +14,39 @@ namespace YulsnApiClient.Client
             SendAsync<List<YulsnTriggerMessageResponse>>(HttpMethod.Get, $"api/v2/{AccountId}/Messages/{form}/Triggers/Active", nameof(SendSinglePushMessageAsync), YulsnApiVersion.V2);
 
         /// <summary>
+        /// Returns the statistics of the email messages with a dispatch scheduled from <paramref name="scheduledFrom"/>
+        /// up to, but not including, <paramref name="scheduledTo"/>: one item per message, with its sends, opens, clicks,
+        /// bounces and complaints. Test dispatches are not counted. At least one of the two times is required.
+        /// The times are times of the account's time zone, sent as they are: <see cref="DateTime.Kind"/> is ignored and
+        /// nothing is converted.
+        /// Permission: ReadEmail2Messages.
+        /// </summary>
+        /// <param name="scheduledFrom">The start of the period; no start when null.</param>
+        /// <param name="scheduledTo">The end of the period, not included; no end when null.</param>
+        /// <param name="type">Only campaigns or only triggers; both when null.</param>
+        /// <exception cref="ArgumentException">Both <paramref name="scheduledFrom"/> and <paramref name="scheduledTo"/> are null.</exception>
+        public Task<YulsnEmail2StatisticsResult> GetEmail2StatisticsAsync(DateTime? scheduledFrom, DateTime? scheduledTo = null, YulsnMessageType? type = null)
+        {
+            if (scheduledFrom == null && scheduledTo == null)
+                throw new ArgumentException($"{nameof(scheduledFrom)} or {nameof(scheduledTo)} is required.");
+
+            List<string> query = new List<string>();
+            if (scheduledFrom != null)
+                query.Add($"{nameof(scheduledFrom)}={formatLocal(scheduledFrom.Value)}");
+            if (scheduledTo != null)
+                query.Add($"{nameof(scheduledTo)}={formatLocal(scheduledTo.Value)}");
+            if (type != null)
+                query.Add($"{nameof(type)}={type}");
+
+            return SendAsync<YulsnEmail2StatisticsResult>(HttpMethod.Get,
+                $"api/v2/{AccountId}/Messages/Email/Statistics?{string.Join("&", query)}",
+                YulsnApiVersion.V2);
+
+            // Without an offset: the API reads the wall-clock time in the account's time zone.
+            string formatLocal(DateTime time) => time.ToString("yyyy-MM-dd'T'HH':'mm':'ss.FFFFFFF", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
         /// Returns the statistics of tracked contents - rows of a dynamic table, recorded in emails with track_content:
         /// how many emails were sent with each, how many of those were opened and in how many its links were clicked,
         /// among the emails prepared from the day <paramref name="from"/> to the day <paramref name="to"/>, both
